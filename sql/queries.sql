@@ -91,7 +91,8 @@ GROUP BY discharge_group;
 -- ============================================================
 SELECT CASE WHEN age IN ('[0-10)','[10-20)','[20-30)') THEN '1 - under 30'
             WHEN age IN ('[30-40)','[40-50)','[50-60)') THEN '2 - 30 to 60'
-            ELSE '3 - 60 plus' END AS age_group,
+            ELSE '3 - 60 plus' 
+        END AS age_group,
        COUNT(*) AS n,
        ROUND(AVG(readmitted = '<30') * 100, 1) AS readmit_rate
 FROM analysis_base
@@ -139,7 +140,7 @@ GROUP BY hba1c_group
 ORDER BY hba1c_group;
 
 -- ============================================================
--- Q10: Readmission by gender (paper: Female 9.3%, Male 9.2%
+-- Q10: Readmission by gender (paper: Female 9.3%, Male 9.2%; not significant)
 -- ============================================================
 SELECT gender, COUNT(*) AS n,
        ROUND(AVG(readmitted = '<30') * 100, 1) AS readmit_rate
@@ -156,9 +157,9 @@ SELECT CASE WHEN race = 'AfricanAmerican' THEN 'African American'
             ELSE 'Other' 
        END AS race_group,
        COUNT(*) AS n,
-       ROUND(AVG(readmitted = '<30') * 100, 1) AS readmit_rate_pct
-FROM analysis_base
-GROUP BY race_group;
+       ROUND(AVG(readmitted = '<30') * 100, 1) AS readmit_rate
+FROM analysis_base 
+GROUP BY race_group; 
 
 -- ============================================================
 -- Q12: Readmission by admission source 
@@ -169,7 +170,38 @@ SELECT CASE WHEN admission_source_id = 7 THEN 'Emergency room'
             ELSE 'Otherwise' 
        END AS admission_group,
        COUNT(*) AS n,
-       ROUND(AVG(readmitted = '<30') * 100, 1) AS readmit_rate_pct
+       ROUND(AVG(readmitted = '<30') * 100, 1) AS readmit_rate
 FROM analysis_base
 GROUP BY admission_group;
+
+-- ============================================================
+-- Q13: Readmission by admitting physician specialty (6 groups from the paper)
+-- The paper does not list 'Surgery' subtypes; this grouping was inferred by matching the count.
+-- ============================================================
+SELECT CASE WHEN medical_specialty = 'InternalMedicine'       THEN 'Internal Medicine'
+            WHEN medical_specialty = 'Cardiology'             THEN 'Cardiology'
+            WHEN medical_specialty IN ('Surgery-General',
+                                        'Surgery-Cardiovascular/Thoracic',
+                                        'Surgery-Neuro',
+                                        'Surgery-Vascular',
+                                        'Surgery-Cardiovascular') THEN 'Surgery'
+            WHEN medical_specialty = 'Family/GeneralPractice' THEN 'Family/general practice'
+            WHEN medical_specialty = 'Unknown'                THEN 'Missing or unknown'
+            ELSE 'Other' 
+        END AS specialty_group,
+       COUNT(*) AS n,
+       ROUND(AVG(readmitted = '<30') * 100, 1) AS readmit_rate
+FROM analysis_base
+GROUP BY specialty_group
+ORDER BY n DESC;
+
+-- ============================================================
+-- Q13-2: Break down the 'Surgery' specialty group by subtype
+-- ============================================================
+SELECT medical_specialty, COUNT(*) AS n
+FROM analysis_base
+WHERE medical_specialty LIKE 'Surgery%'
+GROUP BY medical_specialty 
+ORDER BY n DESC;
+
 
