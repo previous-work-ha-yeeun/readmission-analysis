@@ -204,4 +204,13 @@ WHERE medical_specialty LIKE 'Surgery%'
 GROUP BY medical_specialty 
 ORDER BY n DESC;
 
+-- ============================================================
+-- Q14: Length of stay by 30-day readmission status 
+-- The paper reports overall mean 4.3, median 3. 
+-- ============================================================
+SELECT IF(readmitted = '<30', 'Readmitted', 'Not readmitted') AS readmitted_30d,
+      COUNT(*) AS n,
+      ROUND(AVG(time_in_hospital), 2) AS avg_days_in_hospital
+FROM analysis_base
+GROUP BY readmitted_30d;
 
