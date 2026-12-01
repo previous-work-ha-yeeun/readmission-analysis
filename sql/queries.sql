@@ -214,3 +214,63 @@ SELECT IF(readmitted = '<30', 'Readmitted', 'Not readmitted') AS readmitted_30d,
 FROM analysis_base
 GROUP BY readmitted_30d;
 
+-- ============================================================
+-- Q15: Model-ready view (group definitions follow Strack et al. 2014, same as Q6-Q13)
+-- Labels are short and space-free on purpose, so they can be used directly in the regression formula
+-- ============================================================
+CREATE OR REPLACE VIEW analysis_model AS
+SELECT
+  patient_nbr,
+  (readmitted = '<30') AS readmit_30d,
+  time_in_hospital,
+
+  CASE WHEN discharge_disposition_id = 1 THEN 'Home' ELSE 'Other' END AS discharge_group,
+
+  CASE WHEN age IN ('[0-10)','[10-20)','[20-30)') THEN 'under30'
+        WHEN age IN ('[30-40)','[40-50)','[50-60)') THEN '30to60'
+        ELSE '60plus' 
+  END AS age_group,
+
+  CASE WHEN dx = 250 THEN 'Diabetes'
+        WHEN dx BETWEEN 140 AND 239 THEN 'Neoplasms'
+        WHEN dx BETWEEN 390 AND 459 OR dx = 785 THEN 'Circulatory'
+        WHEN dx BETWEEN 460 AND 519 OR dx = 786 THEN 'Respiratory'
+        WHEN dx BETWEEN 520 AND 579 OR dx = 787 THEN 'Digestive'
+        WHEN dx BETWEEN 580 AND 629 OR dx = 788 THEN 'Genitourinary'
+        WHEN dx BETWEEN 710 AND 739 THEN 'Musculoskeletal'
+        WHEN dx BETWEEN 800 AND 999 THEN 'Injury'
+        ELSE 'Other' 
+  END AS diag_group,
+
+  CASE WHEN A1Cresult = 'Untested' THEN 'NoTest'
+        WHEN A1Cresult = '>8' AND `change` = 'Ch' THEN 'HighChanged'
+        WHEN A1Cresult = '>8' AND `change` = 'No' THEN 'HighNotChanged'
+        ELSE 'Normal' 
+  END AS hba1c_group,
+
+  CASE WHEN race = 'AfricanAmerican' THEN 'AfricanAmerican'
+        WHEN race = 'Caucasian' THEN 'Caucasian'
+        WHEN race = 'Unknown' THEN 'MissingRace'
+        ELSE 'OtherRace' 
+  END AS race_group,
+
+  CASE WHEN admission_source_id = 7 THEN 'ER'
+        WHEN admission_source_id IN (1,2,3) THEN 'Referral'
+        ELSE 'OtherSource' 
+  END AS admission_group,
+
+  CASE WHEN medical_specialty = 'InternalMedicine' THEN 'InternalMed'
+        WHEN medical_specialty = 'Cardiology' THEN 'Cardiology'
+        WHEN medical_specialty IN ('Surgery-General',
+                                  'Surgery-Cardiovascular/Thoracic',
+                                  'Surgery-Neuro',
+                                  'Surgery-Vascular',
+                                  'Surgery-Cardiovascular') THEN 'Surgery'
+        WHEN medical_specialty = 'Family/GeneralPractice' THEN 'FamilyGP'
+        WHEN medical_specialty = 'Unknown' THEN 'MissingSpecialty'
+        ELSE 'OtherSpecialty' 
+  END AS specialty_group
+FROM (
+  SELECT *, FLOOR(CAST(diag_1 AS DECIMAL(6,2))) AS dx
+  FROM analysis_base
+) t;
